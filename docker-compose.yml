@@ -1,27 +1,12 @@
 version: '3.8'
 
 services:
-  app:
+  backend:
     build: ./backend
     ports:
       - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - HOST=0.0.0.0
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USERNAME=postgres
-      - DB_PASSWORD=password
-      - DB_NAME=github_crm
-      - RABBITMQ_URL=amqp://user:password@rabbitmq:5672
-      - RABBITMQ_QUEUE=github_tasks
-      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
-      - JWT_EXPIRES_IN=24h
-      - GITHUB_API_URL=https://api.github.com
-      - ARGON2_MEMORY_COST=65536
-      - ARGON2_TIME_COST=3
-      - ARGON2_PARALLELISM=1
+    env_file:
+      - ./backend/.env
     depends_on:
       - postgres
       - rabbitmq
@@ -29,6 +14,17 @@ services:
       - ./backend:/app
       - /app/node_modules
     command: npm run start:dev
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - REACT_APP_API_URL=http://localhost:3000/api
+    command: npm start
 
 
   postgres:
