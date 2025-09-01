@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 import { GithubService } from './github.service';
-import { IGithubApiService } from '../../api-data';
+import { GITHUB_API_SERVICE } from '../../api-data';
 
 @Module({
   providers: [
     {
-      provide: IGithubApiService,
+      provide: GITHUB_API_SERVICE,
       useClass: GithubService,
     },
   ],
-  exports: [IGithubApiService],
+  exports: [GITHUB_API_SERVICE],
 })
 export class GithubModule {}

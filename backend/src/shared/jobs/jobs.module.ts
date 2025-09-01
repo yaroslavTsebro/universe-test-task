@@ -6,12 +6,14 @@ import { Project } from '../db/entities';
 import { GithubModule } from '../external-api/github/github.module';
 import { QueueModule } from '../queue/queue.module';
 import { IJobProcessor, FetchGithubDataTask } from '../api-data';
+import { ProjectsModule } from 'src/modules/projects/projects.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Project]),
     GithubModule,
     QueueModule,
+    ProjectsModule,
   ],
   providers: [
     {

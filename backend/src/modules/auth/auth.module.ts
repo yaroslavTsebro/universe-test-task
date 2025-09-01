@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthStrategy } from './strategies/jwt-auth.strategy';
@@ -9,6 +9,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { User } from '../../shared/db/entities';
 import { IAuthService } from '../../shared/api-data';
 import { SecurityModule } from '../../shared/security/security.module';
+import { UserRepository } from '../../shared/db/repositories';
 
 @Module({
   imports: [
@@ -36,7 +37,8 @@ import { SecurityModule } from '../../shared/security/security.module';
     AuthService,
     JwtAuthStrategy,
     JwtAuthGuard,
+    UserRepository,
   ],
-  exports: [IAuthService, AuthService, JwtAuthGuard],
+  exports: [IAuthService, AuthService, JwtAuthGuard, JwtModule, UserRepository],
 })
 export class AuthModule {}

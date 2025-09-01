@@ -1,15 +1,13 @@
 import { Injectable, ConflictException, UnauthorizedException, Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { User } from '../../../shared/db/entities';
 import { AuthStrategy, IPasswordHashingService, PASSWORD_HASHING_SERVICE } from '../../../shared/api-data';
+import { UserRepository } from '../../../shared/db/repositories';
 
 @Injectable()
 export class JwtAuthStrategy extends AuthStrategy {
   constructor(
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
+    private readonly userRepository: UserRepository,
     private readonly jwtService: JwtService,
     @Inject(PASSWORD_HASHING_SERVICE)
     private readonly passwordHashingService: IPasswordHashingService,
@@ -18,18 +16,16 @@ export class JwtAuthStrategy extends AuthStrategy {
   }
 
   async register(email: string, password: string): Promise<User> {
-    const existingUser = await this.userRepository.findOne({ where: { email } });
+    const existingUser = await this.userRepository.findByEmail(email);
     if (existingUser) {
       throw new ConflictException('User with this email already exists');
     }
 
     const hashedPassword = await this.passwordHashingService.hash(password);
-    const user = this.userRepository.create({
+    return await this.userRepository.create({
       email,
       password: hashedPassword,
     });
-
-    return await this.userRepository.save(user);
   }
 
   async login(email: string, password: string): Promise<{ user: User; token: string }> {
@@ -45,7 +41,7 @@ export class JwtAuthStrategy extends AuthStrategy {
   }
 
   async validateUser(email: string, password: string): Promise<User | null> {
-    const user = await this.userRepository.findOne({ where: { email } });
+    const user = await this.userRepository.findByEmail(email);
     if (!user) {
       return null;
     }

@@ -1,10 +1,9 @@
-import { IsString, IsUrl, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, Matches } from 'class-validator';
 
 export class RabbitMQConfig {
-  @IsUrl({
-    protocols: ['amqp', 'amqps'],
-    require_protocol: true,
-  })
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^amqps?:\/\//, { message: 'URL must start with amqp:// or amqps://' })
   url: string;
 
   @IsString()

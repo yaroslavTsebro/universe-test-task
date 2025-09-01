@@ -1,13 +1,14 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as amqp from 'amqplib';
+import { Channel } from 'amqplib';
 import { RabbitMQConfig } from '../config/classes';
 
 @Injectable()
 export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RabbitMQService.name);
-  private connection: amqp.Connection;
-  private channel: amqp.Channel;
+  private connection: amqp.ChannelModel | null = null;
+  private channel: Channel | null = null;
   private rabbitConfig: RabbitMQConfig;
 
   constructor(private configService: ConfigService) {
@@ -18,7 +19,7 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
     try {
       this.connection = await amqp.connect(this.rabbitConfig.url);
       this.channel = await this.connection.createChannel();
-      
+
       await this.channel.assertQueue(this.rabbitConfig.queue, {
         durable: true,
       });
@@ -46,44 +47,33 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
   }
 
   async publish(message: any): Promise<boolean> {
-    try {
-      const buffer = Buffer.from(JSON.stringify(message));
-      return this.channel.sendToQueue(this.rabbitConfig.queue, buffer, {
-        persistent: true,
-      });
-    } catch (error) {
-      this.logger.error('Failed to publish message:', error);
-      throw error;
-    }
+    if (!this.channel) throw new Error('RabbitMQ channel not initialized');
+    const buffer = Buffer.from(JSON.stringify(message));
+    return this.channel.sendToQueue(this.rabbitConfig.queue, buffer, {
+      persistent: true,
+    });
   }
 
   async consume(processor: (message: any) => Promise<void>): Promise<void> {
-    try {
-      await this.channel.consume(
-        this.rabbitConfig.queue,
-        async (msg) => {
-          if (msg) {
-            try {
-              const content = JSON.parse(msg.content.toString());
-              this.logger.debug(`Processing message: ${JSON.stringify(content)}`);
-              
-              await processor(content);
-              
-              this.channel.ack(msg);
-              this.logger.debug('Message processed successfully');
-            } catch (error) {
-              this.logger.error('Error processing message:', error);
-              this.channel.nack(msg, false, false); // Don't requeue failed messages
-            }
-          }
-        },
-        { noAck: false }
-      );
-      
-      this.logger.log(`Started consuming messages from queue: ${this.rabbitConfig.queue}`);
-    } catch (error) {
-      this.logger.error('Failed to start consuming messages:', error);
-      throw error;
-    }
+    if (!this.channel) throw new Error('RabbitMQ channel not initialized');
+    await this.channel.consume(
+      this.rabbitConfig.queue,
+      async (msg) => {
+        if (!msg) return;
+        try {
+          const content = JSON.parse(msg.content.toString());
+          this.logger.debug(`Processing message: ${JSON.stringify(content)}`);
+          await processor(content);
+          this.channel!.ack(msg);
+          this.logger.debug('Message processed successfully');
+        } catch (error) {
+          this.logger.error('Error processing message:', error);
+          this.channel!.nack(msg, false, false);
+        }
+      },
+      { noAck: false },
+    );
+
+    this.logger.log(`Started consuming messages from queue: ${this.rabbitConfig.queue}`);
   }
 }

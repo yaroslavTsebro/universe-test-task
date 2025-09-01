@@ -1,4 +1,4 @@
-import { plainToClass, transform } from 'class-transformer';
+import { plainToClass } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { MainConfig } from './classes/main.config';
 

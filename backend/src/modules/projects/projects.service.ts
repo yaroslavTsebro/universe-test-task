@@ -1,14 +1,12 @@
 import { Injectable, NotFoundException, Inject } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { Project, ProjectStatus, User } from '../../shared/db/entities';
 import { IProjectService, IQueueService, FetchGithubDataTask } from '../../shared/api-data';
+import { ProjectRepository } from '../../shared/db/repositories';
 
 @Injectable()
 export class ProjectsService extends IProjectService {
   constructor(
-    @InjectRepository(Project)
-    private readonly projectRepository: Repository<Project>,
+    private readonly projectRepository: ProjectRepository,
     @Inject(IQueueService<FetchGithubDataTask>)
     private readonly queueService: IQueueService<FetchGithubDataTask>,
   ) {
@@ -18,15 +16,14 @@ export class ProjectsService extends IProjectService {
   async create(repoPath: string, user: User): Promise<Project> {
     const [owner, name] = repoPath.split('/');
     
-    const project = this.projectRepository.create({
+    const savedProject = await this.projectRepository.create({
       owner,
       name,
       url: `https://github.com/${repoPath}`,
       userId: user.id,
       status: ProjectStatus.PENDING,
+      user,
     });
-
-    const savedProject = await this.projectRepository.save(project);
     
     await this.queueService.addTask({
       projectId: savedProject.id,
@@ -37,18 +34,13 @@ export class ProjectsService extends IProjectService {
   }
 
   async findAll(user: User): Promise<Project[]> {
-    return this.projectRepository.find({
-      where: { userId: user.id },
-      order: { createdAt: 'DESC' },
-    });
+    return this.projectRepository.findByUserId(user.id);
   }
 
   async findOne(id: string, user: User): Promise<Project> {
-    const project = await this.projectRepository.findOne({
-      where: { id, userId: user.id },
-    });
+    const project = await this.projectRepository.findById(id);
 
-    if (!project) {
+    if (!project || project.userId !== user.id) {
       throw new NotFoundException('Project not found');
     }
 
@@ -73,6 +65,6 @@ export class ProjectsService extends IProjectService {
 
   async remove(id: string, user: User): Promise<void> {
     const project = await this.findOne(id, user);
-    await this.projectRepository.remove(project);
+    await this.projectRepository.delete(project.id);
   }
 }

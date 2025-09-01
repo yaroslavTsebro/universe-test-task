@@ -1,17 +1,15 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Project, ProjectStatus } from '../db/entities';
-import { IGithubApiService, FetchGithubDataTask, IJobProcessor } from '../api-data';
+import { ProjectStatus } from '../db/entities';
+import { IGithubApiService, FetchGithubDataTask, IJobProcessor, GITHUB_API_SERVICE } from '../api-data';
+import { ProjectRepository } from '../db/repositories';
 
 @Injectable()
 export class GithubFetchJob extends IJobProcessor<FetchGithubDataTask> {
   private readonly logger = new Logger(GithubFetchJob.name);
 
   constructor(
-    @InjectRepository(Project)
-    private readonly projectRepository: Repository<Project>,
-    @Inject(IGithubApiService)
+    private readonly projectRepository: ProjectRepository,
+    @Inject(GITHUB_API_SERVICE)
     private readonly githubService: IGithubApiService,
   ) {
     super();
@@ -23,11 +21,10 @@ export class GithubFetchJob extends IJobProcessor<FetchGithubDataTask> {
 
   async handleGithubFetch(data: FetchGithubDataTask) {
     this.logger.log(`Processing GitHub fetch for project ${data.projectId}`);
-    
+
     try {
-      const project = await this.projectRepository.findOne({
-        where: { id: data.projectId },
-      });
+      const project = await this.projectRepository.findById(
+        data.projectId);
 
       if (!project) {
         this.logger.error(`Project ${data.projectId} not found`);
@@ -58,7 +55,7 @@ export class GithubFetchJob extends IJobProcessor<FetchGithubDataTask> {
       this.logger.log(`Successfully updated project ${data.projectId} with GitHub data`);
     } catch (error) {
       this.logger.error(`Failed to fetch GitHub data for project ${data.projectId}:`, error.message);
-      
+
       await this.projectRepository.update(data.projectId, {
         status: ProjectStatus.FAILED,
         errorMessage: error.message,
